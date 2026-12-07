@@ -8,8 +8,7 @@ import LoadingSpinner from '../components/common/LoadingSpinner';
 
 const LoginPage = () => {
   const [formData, setFormData] = useState({
-    email: '',
-    matricNumber: '',
+    identifier: '',
     password: '',
   });
   const [error, setError] = useState('');
@@ -26,22 +25,20 @@ const LoginPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
+    const identifier = formData.identifier.trim();
+    if (!identifier) {
+      setError('Enter your email address or matriculation number');
+      return;
+    }
 
+    setLoading(true);
     try {
       const credentials = {
         password: formData.password,
+        ...(identifier.includes('@')
+          ? { email: identifier }
+          : { matricNumber: identifier }),
       };
-
-      if (formData.email) {
-        credentials.email = formData.email;
-      } else if (formData.matricNumber) {
-        credentials.matricNumber = formData.matricNumber;
-      } else {
-        setError('Please enter either email or matric number');
-        setLoading(false);
-        return;
-      }
 
       const response = await login(credentials);
       const user = response.data.user;
@@ -59,7 +56,14 @@ const LoginPage = () => {
         }
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed. Please try again.');
+      const validationErrors = err.response?.data?.errors;
+      setError(
+        validationErrors?.map((item) => item.msg).join('. ') ||
+          err.response?.data?.message ||
+          (err.response
+            ? 'Login failed. Please check your sign-in details and try again.'
+            : 'Cannot reach the login server. Please make sure the backend is running and try again.')
+      );
     } finally {
       setLoading(false);
     }
@@ -81,23 +85,17 @@ const LoginPage = () => {
           )}
 
           <Input
-            label="Email (for Admin/Lecturer)"
-            name="email"
-            type="email"
-            value={formData.email}
+            label="Email or Matriculation Number"
+            name="identifier"
+            value={formData.identifier}
             onChange={handleChange}
-            placeholder="admin@lawtrack.unizik.edu.ng"
+            placeholder="name@example.com or 2024395001"
+            autoComplete="username"
+            required
           />
-
-          <div className="text-center text-gray-500 my-2">- OR -</div>
-
-          <Input
-            label="Matric Number (for Students)"
-            name="matricNumber"
-            value={formData.matricNumber}
-            onChange={handleChange}
-            placeholder="2024001"
-          />
+          <p className="-mt-3 mb-4 text-xs text-gray-500">
+            Students can sign in with the matriculation number on their account and the password they set during activation.
+          </p>
 
           <Input
             label="Password"
@@ -106,6 +104,7 @@ const LoginPage = () => {
             value={formData.password}
             onChange={handleChange}
             placeholder="••••••••"
+            autoComplete="current-password"
             required
           />
 
@@ -117,7 +116,7 @@ const LoginPage = () => {
         <div className="mt-6 text-center text-sm text-gray-600 space-y-2">
           <div>
             <Link to="/activate" className="text-primary-600 hover:text-primary-700">
-              Activate your lecturer-created account
+              Activate your admin-linked student account
             </Link>
           </div>
         </div>

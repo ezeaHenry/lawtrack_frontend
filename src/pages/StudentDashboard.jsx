@@ -6,14 +6,22 @@ import { attendanceService } from '../services/attendanceService';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import LoadingSpinner from '../components/common/LoadingSpinner';
-import { QrCode, Calendar, TrendingUp, LogOut, User } from 'lucide-react';
+import { QrCode, Calendar, TrendingUp, LogOut, User, LayoutDashboard, BookOpen, History } from 'lucide-react';
+import ProfileButton from '../components/common/ProfileButton';
+import DashboardSidebar from '../components/common/DashboardSidebar';
 
 const StudentDashboard = () => {
   const [profile, setProfile] = useState(null);
   const [stats, setStats] = useState(null);
   const [recentAttendance, setRecentAttendance] = useState([]);
+  const [availableCourses, setAvailableCourses] = useState([]);
+  const [enrolledCourses, setEnrolledCourses] = useState([]);
+  const [courseNotice, setCourseNotice] = useState('');
+  const [courseActionId, setCourseActionId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [scanMessage, setScanMessage] = useState('');
+  const [sessionToken, setSessionToken] = useState('');
+  const [submittingAttendance, setSubmittingAttendance] = useState(false);
   const { logout } = useAuth();
   const navigate = useNavigate();
 
@@ -23,14 +31,18 @@ const StudentDashboard = () => {
 
   const loadDashboardData = async () => {
     try {
-      const [profileRes, statsRes, attendanceRes] = await Promise.all([
+      const [profileRes, statsRes, attendanceRes, coursesRes, enrolledRes] = await Promise.all([
         studentService.getProfile(),
         studentService.getAttendanceStats(),
         studentService.getAttendanceHistory({ limit: 5 }),
+        studentService.getAvailableCourses(),
+        studentService.getCourses(),
       ]);
       setProfile(profileRes.data.student);
       setStats(statsRes.data);
       setRecentAttendance(attendanceRes.data.records);
+      setAvailableCourses(coursesRes.data.courses || []);
+      setEnrolledCourses(enrolledRes.data.courses || []);
     } catch (error) {
       console.error('Failed to load dashboard data:', error);
     } finally {
@@ -43,8 +55,40 @@ const StudentDashboard = () => {
     navigate('/login');
   };
 
+  const handleCourseRegistration = async (courseId) => {
+    setCourseNotice('');
+    setCourseActionId(courseId);
+    try {
+      const response = await studentService.registerCourse(courseId);
+      setCourseNotice(response.message || 'Course registration successful.');
+      await loadDashboardData();
+    } catch (error) {
+      setCourseNotice(error.response?.data?.message || 'Could not register for this course.');
+    } finally {
+      setCourseActionId(null);
+    }
+  };
+
+  const handleCourseUnregister = async (course) => {
+    if (!window.confirm(`Unregister from ${course.code} - ${course.title}?`)) return;
+
+    setCourseNotice('');
+    setCourseActionId(course._id);
+    try {
+      const response = await studentService.unregisterCourse(course._id);
+      setCourseNotice(response.message || 'Course unregistered successfully.');
+      await loadDashboardData();
+    } catch (error) {
+      setCourseNotice(error.response?.data?.message || 'Could not unregister from this course.');
+    } finally {
+      setCourseActionId(null);
+    }
+  };
+
   const handleScan = async (data) => {
     if (!data) return;
+    setSubmittingAttendance(true);
+    setScanMessage('Checking token and recording attendance...');
 
     let locationLat;
     let locationLng;
@@ -66,6 +110,8 @@ const StudentDashboard = () => {
     } catch (error) {
       const message = error.response?.data?.message;
       setScanMessage(message || 'Unable to record attendance.');
+    } finally {
+      setSubmittingAttendance(false);
     }
   };
 
@@ -90,6 +136,7 @@ const StudentDashboard = () => {
             <span className="text-sm text-gray-600">
               {profile?.firstName} {profile?.lastName}
             </span>
+            <ProfileButton onUpdated={setProfile} />
             <Button variant="secondary" onClick={handleLogout}>
               <LogOut className="w-4 h-4 inline mr-2" />
               Logout
@@ -98,9 +145,16 @@ const StudentDashboard = () => {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
+      <div className="mx-auto flex max-w-[1600px] flex-col lg:flex-row">
+      <DashboardSidebar role="student" navigation={[
+        { id: 'student-overview', label: 'Overview', icon: LayoutDashboard },
+        { id: 'student-courses', label: 'My courses', icon: BookOpen },
+        { id: 'student-token', label: 'Submit attendance', icon: QrCode },
+        { id: 'student-history', label: 'Attendance history', icon: History },
+      ]} />
+      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {/* Student Info Card */}
-        <Card className="mb-6">
+        <Card id="student-overview" className="mb-6 scroll-mt-6">
           <div className="flex items-start gap-4">
             <div className="bg-primary-100 p-3 rounded-full">
               <User className="w-8 h-8 text-primary-600" />
@@ -120,8 +174,30 @@ const StudentDashboard = () => {
           </div>
         </Card>
 
+        <Card id="student-courses" className="mb-6 scroll-mt-6">
+          <h3 className="text-lg font-bold text-gray-900">Course Registration</h3>
+          <p className="mb-4 text-sm text-gray-500">Register for active courses in your department, academic level, session, and semester. Courses can be registered before a lecturer is assigned.</p>
+          {courseNotice && <p role="status" className="mb-3 text-sm text-primary-700">{courseNotice}</p>}
+          {enrolledCourses.length > 0 && <div className="mb-4">
+            <h4 className="mb-2 text-sm font-semibold text-gray-700">Your registered courses</h4>
+            <div className="grid gap-2 md:grid-cols-2">{enrolledCourses.map((course) => <div key={course._id} className="flex items-center justify-between gap-3 rounded-lg bg-green-50 px-3 py-2"><span className="text-sm text-green-900">{course.code} · {course.title}</span><Button variant="secondary" disabled={courseActionId === course._id} onClick={() => handleCourseUnregister(course)}>{courseActionId === course._id ? 'Please wait...' : 'Unregister'}</Button></div>)}</div>
+          </div>}
+          {availableCourses.length === 0 ? (
+            <p className="text-sm text-gray-500">No unregistered active courses are available for your academic level and current semester right now.</p>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {availableCourses.map((course) => (
+                <div key={course._id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                  <div><p className="font-semibold">{course.code} · {course.title}</p><p className="text-xs text-gray-500">{course.academicLevelId?.name} · {course.semester} semester · {course.academicSessionId?.name}</p></div>
+                  <Button disabled={courseActionId === course._id} onClick={() => handleCourseRegistration(course._id)}>{courseActionId === course._id ? 'Please wait...' : 'Register'}</Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+        <div id="student-stats" className="grid scroll-mt-6 grid-cols-1 gap-6 md:grid-cols-3 mb-6">
           <Card>
             <div className="flex items-center gap-4">
               <div className="bg-green-100 p-3 rounded-full">
@@ -166,28 +242,35 @@ const StudentDashboard = () => {
         </div>
 
         {/* QR Scanner Section */}
-        <Card className="mb-6">
-          <h3 className="text-lg font-bold text-gray-900 mb-4">Scan Attendance QR Code</h3>
-          
-          <Button
-            onClick={() => {
-              const token = window.prompt('Enter the attendance session token');
-              if (token) handleScan(token.trim());
-            }}
-            className="w-full md:w-auto"
-          >
-            <QrCode className="w-4 h-4 inline mr-2" />
-            Start QR Scanner
-          </Button>
+        <Card id="student-token" className="mb-6 scroll-mt-6">
+          <h3 className="text-lg font-bold text-gray-900 mb-2">Submit Attendance Token</h3>
+          <p className="mb-4 text-sm text-gray-600">Enter the current token displayed by your lecturer. Tokens refresh regularly, so submit the latest one while the attendance session is active.</p>
+          <form onSubmit={(event) => { event.preventDefault(); handleScan(sessionToken.trim()); }} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label className="flex-1 text-sm font-medium text-gray-700">
+              Session token
+              <input
+                className="input-field mt-1"
+                value={sessionToken}
+                onChange={(event) => setSessionToken(event.target.value)}
+                placeholder="Paste the token from your lecturer"
+                autoComplete="off"
+                required
+              />
+            </label>
+            <Button type="submit" disabled={submittingAttendance || !sessionToken.trim()}>
+              <QrCode className="mr-2 inline h-4 w-4" />
+              {submittingAttendance ? 'Submitting...' : 'Submit Token'}
+            </Button>
+          </form>
 
           {scanMessage && (
-            <p className="mt-4 text-center text-sm text-gray-700">
+            <p role="status" className="mt-4 text-center text-sm text-gray-700">
               {scanMessage}
             </p>
           )}
 
           {/* Recent Attendance */}
-          <Card>
+          <Card id="student-history" className="scroll-mt-6">
             <h3 className="text-lg font-bold text-gray-900 mb-4">Recent Attendance</h3>
             
             {recentAttendance.length === 0 ? (
@@ -232,7 +315,9 @@ const StudentDashboard = () => {
             )}
           </Card>
         </Card>
+
       </main>
+      </div>
     </div>
   );
 };

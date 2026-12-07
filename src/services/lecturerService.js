@@ -35,4 +35,9 @@ export const lecturerService = {
     const response = await api.put(`/api/lecturers/students/${studentId}/status`, { accountStatus });
     return response.data;
   },
+
+  getAcademicOptions: async () => {
+    const response = await api.get('/api/lecturers/academic-options');
+    return response.data;
+  },
 };

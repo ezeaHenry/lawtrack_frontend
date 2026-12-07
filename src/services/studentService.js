@@ -25,4 +25,19 @@ export const studentService = {
     const response = await api.get('/api/students/attendance/stats');
     return response.data;
   },
+
+  getAvailableCourses: async () => {
+    const response = await api.get('/api/students/courses/available');
+    return response.data;
+  },
+
+  registerCourse: async (courseId) => {
+    const response = await api.post('/api/students/courses', { courseId });
+    return response.data;
+  },
+
+  unregisterCourse: async (courseId) => {
+    const response = await api.delete(`/api/students/courses/${courseId}`);
+    return response.data;
+  },
 };

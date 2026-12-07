@@ -3,49 +3,158 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color: #18181b;
+    background: #f5f5f5;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
   body {
-    @apply bg-white text-black antialiased;
+    @apply min-h-screen bg-neutral-50 text-neutral-900 antialiased;
+    margin: 0;
+    background-image: radial-gradient(circle at 8% 0%, #fff 0, transparent 34rem);
   }
 
   ::selection {
     @apply bg-black text-white;
   }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #18181b;
+    outline-offset: 3px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    letter-spacing: -0.025em;
+  }
 }
 
 @layer components {
   .btn-primary {
-    @apply bg-primary-700 hover:bg-primary-800 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200;
+    @apply bg-black hover:bg-neutral-800 text-white font-semibold py-2.5 px-4 rounded-xl transition-all duration-200;
+    box-shadow: 0 2px 4px rgb(0 0 0 / 12%);
   }
 
   .btn-secondary {
-    @apply bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2 px-4 rounded-lg transition-colors duration-200;
+    @apply bg-white hover:bg-neutral-100 text-neutral-800 font-semibold py-2.5 px-4 rounded-xl border border-neutral-200 transition-all duration-200;
   }
 
   .btn-danger {
-    @apply bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200;
+    @apply bg-neutral-800 hover:bg-black text-white font-semibold py-2.5 px-4 rounded-xl transition-all duration-200;
   }
 
   .btn-gold {
-    @apply bg-gold-500 hover:bg-gold-600 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200;
+    @apply bg-neutral-700 hover:bg-black text-white font-semibold py-2.5 px-4 rounded-xl transition-all duration-200;
   }
 
   .input-field {
-    @apply w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-700 focus:border-transparent outline-none transition-all;
+    @apply w-full px-4 py-2.5 border border-neutral-200 rounded-xl bg-white text-neutral-900 placeholder:text-neutral-400 focus:ring-2 focus:ring-neutral-900 focus:border-transparent outline-none transition-all;
   }
 
   .card {
-    @apply bg-white rounded-xl shadow-sm border border-gray-200 p-6;
+    @apply bg-white rounded-2xl border border-neutral-200 p-6;
+    box-shadow: 0 10px 30px rgb(0 0 0 / 4%);
   }
 
   .page-header {
-    @apply mb-6;
+    @apply mb-7;
   }
 
   .page-title {
-    @apply text-2xl font-bold text-primary-900;
+    @apply text-2xl font-extrabold text-neutral-950;
   }
 
   .page-subtitle {
-    @apply text-gray-600 mt-1;
+    @apply text-neutral-500 mt-1;
+  }
+}
+
+/* Preserve the monochrome identity across status badges and legacy utility classes. */
+[class*='bg-red-'],
+[class*='bg-green-'],
+[class*='bg-blue-'],
+[class*='bg-purple-'],
+[class*='bg-yellow-'],
+[class*='bg-indigo-'],
+[class*='bg-amber-'],
+[class*='bg-emerald-'],
+[class*='bg-orange-'],
+[class*='bg-teal-'],
+[class*='bg-cyan-'],
+[class*='bg-pink-'] {
+  background-color: #f4f4f5 !important;
+}
+
+[class*='text-red-'],
+[class*='text-green-'],
+[class*='text-blue-'],
+[class*='text-purple-'],
+[class*='text-yellow-'],
+[class*='text-indigo-'],
+[class*='text-amber-'],
+[class*='text-emerald-'],
+[class*='text-orange-'],
+[class*='text-teal-'],
+[class*='text-cyan-'],
+[class*='text-pink-'] {
+  color: #27272a !important;
+}
+
+[class*='border-red-'],
+[class*='border-green-'],
+[class*='border-blue-'],
+[class*='border-purple-'],
+[class*='border-yellow-'],
+[class*='border-indigo-'],
+[class*='border-amber-'],
+[class*='border-emerald-'],
+[class*='border-orange-'],
+[class*='border-teal-'],
+[class*='border-cyan-'],
+[class*='border-pink-'] {
+  border-color: #d4d4d8 !important;
+}
+
+header {
+  backdrop-filter: blur(12px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card,
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger,
+  .btn-gold {
+    transition: box-shadow 180ms ease, transform 180ms ease, background-color 180ms ease;
+  }
+
+  .btn-primary:hover,
+  .btn-secondary:hover,
+  .btn-danger:hover,
+  .btn-gold:hover {
+    transform: translateY(-1px);
   }
 }

@@ -7,9 +7,11 @@ import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import Modal from '../components/common/Modal';
-import { QrCode, Users, LogOut, BookOpen, Play, Square } from 'lucide-react';
+import { QrCode, Users, LogOut, BookOpen, Play, Square, LayoutDashboard, CalendarDays, GraduationCap } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { io } from 'socket.io-client';
+import ProfileButton from '../components/common/ProfileButton';
+import DashboardSidebar from '../components/common/DashboardSidebar';
 
 const LecturerDashboard = () => {
   const [profile, setProfile] = useState(null);
@@ -24,13 +26,23 @@ const LecturerDashboard = () => {
   const [studentFormOpen, setStudentFormOpen] = useState(false);
   const [studentForm, setStudentForm] = useState({ firstName:'', middleName:'', lastName:'', matricNumber:'', email:'', phoneNumber:'', gender:'MALE', academicLevelId:'', academicSessionId:'', semester:'FIRST', courseIds:[] });
   const [invitation, setInvitation] = useState(null);
+  const [academicLevels, setAcademicLevels] = useState([]);
+  const [academicSessions, setAcademicSessions] = useState([]);
   const { logout } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     loadDashboardData();
-    const interval = setInterval(loadActiveSessions, 10000);
-    return () => clearInterval(interval);
+    const registrationSocket = io(import.meta.env.VITE_API_URL || 'http://localhost:3000', { withCredentials: true });
+    registrationSocket.on('course-registration-updated', loadLecturerStudents);
+    const interval = setInterval(() => {
+      loadActiveSessions();
+      loadLecturerStudents();
+    }, 10000);
+    return () => {
+      clearInterval(interval);
+      registrationSocket.disconnect();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -61,12 +73,15 @@ const LecturerDashboard = () => {
 
   const loadDashboardData = async () => {
     try {
-      const [profileRes, coursesRes] = await Promise.all([
+      const [profileRes, coursesRes, academicOptionsRes] = await Promise.all([
         lecturerService.getProfile(),
         lecturerService.getAssignedCourses(),
+        lecturerService.getAcademicOptions(),
       ]);
       setProfile(profileRes.data.lecturer);
       setCourses(coursesRes.data.courses);
+      setAcademicLevels(academicOptionsRes.data.levels || []);
+      setAcademicSessions(academicOptionsRes.data.sessions || []);
       await loadLecturerStudents();
       await loadActiveSessions();
     } catch (error) {
@@ -170,9 +185,7 @@ const LecturerDashboard = () => {
             <p className="text-sm text-gray-600">Lecturer Dashboard</p>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-sm text-gray-600">
-              {profile?.title} {profile?.firstName} {profile?.lastName}
-            </span>
+            <ProfileButton profile={profile} onUpdated={setProfile} />
             <Button variant="secondary" onClick={handleLogout}>
               <LogOut className="w-4 h-4 inline mr-2" />
               Logout
@@ -181,9 +194,16 @@ const LecturerDashboard = () => {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
+      <div className="mx-auto flex max-w-[1600px] flex-col lg:flex-row">
+      <DashboardSidebar role="lecturer" navigation={[
+        { id: 'lecturer-overview', label: 'Overview', icon: LayoutDashboard },
+        { id: 'lecturer-attendance', label: 'Take attendance', icon: QrCode },
+        { id: 'lecturer-sessions', label: 'Active sessions', icon: CalendarDays },
+        { id: 'lecturer-students', label: 'My students', icon: GraduationCap },
+      ]} />
+      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+        <div id="lecturer-overview" className="grid scroll-mt-6 grid-cols-1 gap-6 md:grid-cols-3 mb-6">
           <Card>
             <div className="flex items-center gap-4">
               <div className="bg-blue-100 p-3 rounded-full">
@@ -216,7 +236,7 @@ const LecturerDashboard = () => {
               <div>
                 <p className="text-sm text-gray-600">Total Students</p>
                 <p className="text-2xl font-bold text-gray-900">
-                  {courses.reduce((sum, c) => sum + (c.studentCount || 0), 0)}
+                  {students.length}
                 </p>
               </div>
             </div>
@@ -224,7 +244,7 @@ const LecturerDashboard = () => {
         </div>
 
         {/* Start New Session */}
-        <Card className="mb-6">
+        <Card id="lecturer-attendance" className="mb-6 scroll-mt-6">
           <h3 className="text-lg font-bold text-gray-900 mb-4">Start Attendance Session</h3>
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
@@ -276,7 +296,7 @@ const LecturerDashboard = () => {
         </Card>
 
         {/* Active Sessions */}
-        <Card>
+        <Card id="lecturer-sessions" className="scroll-mt-6">
           <h3 className="text-lg font-bold text-gray-900 mb-4">Active Sessions</h3>
           
           {activeSessions.length === 0 ? (
@@ -312,13 +332,12 @@ const LecturerDashboard = () => {
         </Card>
 
         {/* Student Management */}
-        <Card className="mb-6">
+        <Card id="lecturer-students" className="mb-6 scroll-mt-6">
           <div className="flex justify-between items-center mb-4">
             <div>
               <h3 className="text-lg font-bold text-gray-900">My Students</h3>
               <p className="text-sm text-gray-500">Registered under your assigned courses</p>
             </div>
-            <Button onClick={() => setStudentFormOpen(true)}>Register Student</Button>
           </div>
           {invitation && (
             <div className="mb-4 p-3 rounded-lg bg-green-50 border border-green-200 text-sm">
@@ -461,7 +480,9 @@ const LecturerDashboard = () => {
                   required
                 >
                   <option value="">-- Select Academic Level --</option>
-                  {/* Map academic levels here */}
+                  {academicLevels.map((level) => (
+                    <option key={level._id} value={level._id}>{level.name}</option>
+                  ))}
                 </select>
               </div>
 
@@ -474,7 +495,9 @@ const LecturerDashboard = () => {
                   required
                 >
                   <option value="">-- Select Academic Session --</option>
-                  {/* Map academic sessions here */}
+                  {academicSessions.map((session) => (
+                    <option key={session._id} value={session._id}>{session.name}</option>
+                  ))}
                 </select>
               </div>
 
@@ -533,6 +556,7 @@ const LecturerDashboard = () => {
           )}
         </Modal>
       </main>
+      </div>
     </div>
   );
 };
